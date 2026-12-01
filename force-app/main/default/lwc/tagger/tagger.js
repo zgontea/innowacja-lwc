@@ -3,7 +3,9 @@
  */
 
 import {api, LightningElement, track, wire} from 'lwc';
-import { getRecord } from "lightning/uiRecordApi";
+import { getRecord, updateRecord, notifyRecordUpdateAvailable } from "lightning/uiRecordApi";
+import TAG_LABEL from '@salesforce/label/c.Tags';
+import Toast from 'lightning/toast';
 
 import saveTags from '@salesforce/apex/TagController.saveTags';
 
@@ -15,11 +17,12 @@ export default class Tagger extends LightningElement {
     @track tags = [];
     tagName;
     tagColor;
+    tagLabel = TAG_LABEL;
 
     @wire(getRecord, {recordId: "$recordId", fields: [TAG_FIELD]})
     getTags({data, error}) {
         if (data) {
-            this.tags = JSON.parse(data.fields[TAG_FIELD.fieldApiName].value);
+            this.tags = JSON.parse(data.fields[TAG_FIELD.fieldApiName].value) || [];
         } else if (error) {
             console.error(JSON.stringify(error));
         }
@@ -49,6 +52,15 @@ export default class Tagger extends LightningElement {
         }
 
         if (this.tags.find(existingTag => existingTag.id === tag.id)) {
+            Toast.show(
+                {
+                    label: 'Error',
+                    message: 'Tag already exists',
+                    variant: 'error',
+                    // use default mode
+                },
+                this,
+            );
             console.error('Tag already exists')
             return;
         }
@@ -57,7 +69,34 @@ export default class Tagger extends LightningElement {
     }
 
     handleSaveTags() {
-        saveTags({recordId: this.recordId, tags: JSON.stringify(this.tags)})
+        // saveTags({recordId: this.recordId, tags: JSON.stringify(this.tags)})
+        //     .then(() => {
+        //         Toast.show(
+        //             {
+        //                 label: 'Success',
+        //                 message: 'Tags saved!',
+        //                 variant: 'success',
+        //                 // use default mode
+        //             },
+        //             this,
+        //         );
+        //     })
+        //     .catch(error => {
+        //         Toast.show(
+        //             {
+        //                 label: 'Error',
+        //                 message: JSON.stringify(error),
+        //                 variant: 'error',
+        //                 // use default mode
+        //             },
+        //             this,
+        //         );
+        //     })
+        const fields = {
+            Id: this.recordId,
+            Tags__c:JSON.stringify(this.tags)
+        };
+        updateRecord({fields})
             .then(() => {
                 console.log('Tags Saved!');
             })
